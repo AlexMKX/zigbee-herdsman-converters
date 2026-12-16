@@ -187,6 +187,12 @@ export interface DefinitionMeta {
     turnsOffAtBrightness1?: boolean;
     moveToLevelWithOnOffDisable?: boolean | ((entity: Zh.Endpoint) => boolean);
     /**
+     * Send color commands with ExecuteIfOff and, when turning on, send the color first (see `toZigbee.light_onoff_brightness`)
+     *
+     * @defaultValue false
+     */
+    colorExecuteIfOff?: boolean | ((entity: Zh.Endpoint) => boolean);
+    /**
      * Omit optional optionsMask/optionsOverride parameters for devices with strict ZCL v1 compliance
      *
      * @defaultValue false

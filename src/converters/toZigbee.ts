@@ -67,6 +67,10 @@ export const light_color: Tz.Converter = {
         const supportsEnhancedHue = utils.getMetaValue(entity, meta.mapped, "supportsEnhancedHue", "allEqual", false);
         const omitOptionalLevelAndColorParams = utils.getMetaValue(entity, meta.mapped, "omitOptionalLevelAndColorParams", "allEqual", false);
         const optionalParams = omitOptionalLevelAndColorParams ? null : {optionsMask: 0, optionsOverride: 0};
+        const colorExecuteIfOff = utils.getMetaValue(entity, meta.mapped, "colorExecuteIfOff", "allEqual", false);
+        const colorOptionalParams = omitOptionalLevelAndColorParams
+            ? null
+            : {optionsMask: colorExecuteIfOff ? 1 : 0, optionsOverride: colorExecuteIfOff ? 1 : 0};
 
         if (newColor.isHSV() && supportsHueAndSaturation) {
             const hsv = newColor.hsv;
@@ -91,7 +95,7 @@ export const light_color: Tz.Converter = {
                     await entity.command(
                         "lightingColorCtrl",
                         "enhancedMoveToHueAndSaturation",
-                        {transtime, enhancehue, saturation, ...optionalParams},
+                        {transtime, enhancehue, saturation, ...colorOptionalParams},
                         utils.getOptions(meta.mapped, entity),
                     );
                 } else {
@@ -99,7 +103,7 @@ export const light_color: Tz.Converter = {
                     await entity.command(
                         "lightingColorCtrl",
                         "moveToHueAndSaturation",
-                        {transtime, hue, saturation, ...optionalParams},
+                        {transtime, hue, saturation, ...colorOptionalParams},
                         utils.getOptions(meta.mapped, entity),
                     );
                 }
@@ -111,7 +115,7 @@ export const light_color: Tz.Converter = {
                     await entity.command(
                         "lightingColorCtrl",
                         "enhancedMoveToHue",
-                        {transtime, enhancehue, direction, ...optionalParams},
+                        {transtime, enhancehue, direction, ...colorOptionalParams},
                         utils.getOptions(meta.mapped, entity),
                     );
                 } else {
@@ -119,7 +123,7 @@ export const light_color: Tz.Converter = {
                     await entity.command(
                         "lightingColorCtrl",
                         "moveToHue",
-                        {transtime, hue, direction, ...optionalParams},
+                        {transtime, hue, direction, ...colorOptionalParams},
                         utils.getOptions(meta.mapped, entity),
                     );
                 }
@@ -129,7 +133,7 @@ export const light_color: Tz.Converter = {
                 await entity.command(
                     "lightingColorCtrl",
                     "moveToSaturation",
-                    {transtime, saturation, ...optionalParams},
+                    {transtime, saturation, ...colorOptionalParams},
                     utils.getOptions(meta.mapped, entity),
                 );
             }
@@ -159,7 +163,7 @@ export const light_color: Tz.Converter = {
             await entity.command(
                 "lightingColorCtrl",
                 "moveToColor",
-                {transtime, colorx, colory, ...optionalParams},
+                {transtime, colorx, colory, ...colorOptionalParams},
                 utils.getOptions(meta.mapped, entity),
             );
         } else {
@@ -179,7 +183,10 @@ export const light_colortemp: Tz.Converter = {
         const [colorTempMin, colorTempMax] = light.findColorTempRange(entity);
         const preset = {warmest: colorTempMax, warm: 454, neutral: 370, cool: 250, coolest: colorTempMin};
         const omitOptionalLevelAndColorParams = utils.getMetaValue(entity, meta.mapped, "omitOptionalLevelAndColorParams", "allEqual", false);
-        const optionalParams = omitOptionalLevelAndColorParams ? null : {optionsMask: 0, optionsOverride: 0};
+        const colorExecuteIfOff = utils.getMetaValue(entity, meta.mapped, "colorExecuteIfOff", "allEqual", false);
+        const optionalParams = omitOptionalLevelAndColorParams
+            ? null
+            : {optionsMask: colorExecuteIfOff ? 1 : 0, optionsOverride: colorExecuteIfOff ? 1 : 0};
 
         if (key === "color_temp_percent") {
             utils.assertNumber(value);
@@ -1303,6 +1310,14 @@ export const light_onoff_brightness: Tz.Converter = {
 
         let publishBrightness = brightness !== undefined;
         const targetState = state === "toggle" ? (meta.state.state === "ON" ? "off" : "on") : state;
+
+        if (targetState === "on" && meta.state.state !== "ON" && utils.getMetaValue(entity, meta.mapped, "colorExecuteIfOff", "allEqual", false)) {
+            // Otherwise the light turns on in its previous color and only then changes to the new one.
+            if (message.color != null) await light_color.convertSet(entity, "color", message.color, meta);
+            if (message.color_temp != null) await light_colortemp.convertSet(entity, "color_temp", message.color_temp, meta);
+            else if (message.color_temp_percent != null)
+                await light_colortemp.convertSet(entity, "color_temp_percent", message.color_temp_percent, meta);
+        }
 
         if (targetState === "off") {
             // Simulate 'Off' with transition via 'MoveToLevelWithOnOff', otherwise just use 'Off'.

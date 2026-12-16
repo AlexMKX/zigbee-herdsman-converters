@@ -5944,6 +5944,7 @@ export const definitions: DefinitionWithExtend[] = [
                 e.getDevice().manufacturerName === "_TZ3210_mja6r5ix" || // https://github.com/Koenkk/zigbee2mqtt/issues/32428
                 e.getDevice().manufacturerName === "_TZB210_yatkpuha" ||
                 e.getDevice().manufacturerName === "_TZB210_wy1pyu1q", // https://github.com/Koenkk/zigbee2mqtt/issues/33830
+            colorExecuteIfOff: (e) => ["_TZ3210_zck1cpsj", "_TZ3210_cxxhdfmg"].includes(e.getDevice().manufacturerName),
         },
         toZigbee: [tzLocal.TS0505B_1_transitionFixesOnOffBrightness],
         configure: (device, coordinatorEndpoint) => {

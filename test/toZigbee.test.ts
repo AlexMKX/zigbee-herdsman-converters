@@ -689,6 +689,61 @@ describe("toZigbee converters", () => {
         });
     });
 
+    describe("colorExecuteIfOff", () => {
+        let device: ReturnType<typeof mockDevice>;
+
+        beforeEach(() => {
+            device = mockDevice({modelID: "test_light", endpoints: [{ID: 1}]});
+        });
+
+        const makeMeta = (message: KeyValue, state: KeyValue, mappedMeta: KeyValue): Tz.Meta => ({
+            state,
+            device,
+            message,
+            // @ts-expect-error mock
+            mapped: {meta: mappedMeta},
+            options: {},
+            publish: null,
+            endpoint_name: null,
+        });
+        const commands = () => vi.mocked(device.endpoints[0].command).mock.calls.map(([cluster, command, payload]) => [cluster, command, payload]);
+        const red = {transtime: 0, colorx: 45875, colory: 19661};
+        const message = {state: "ON", brightness: 3, color: {x: 0.7, y: 0.3}};
+
+        test.each([
+            [true, 1],
+            [false, 0],
+        ])("color commands use ExecuteIfOff=%s", async (colorExecuteIfOff, bit) => {
+            const meta = makeMeta({}, {}, {colorExecuteIfOff});
+            await zhc.toZigbee.light_color.convertSet(device.endpoints[0], "color", {x: 0.7, y: 0.3}, meta);
+            await zhc.toZigbee.light_colortemp.convertSet(device.endpoints[0], "color_temp", 400, meta);
+            expect(commands()).toStrictEqual([
+                ["lightingColorCtrl", "moveToColor", {...red, optionsMask: bit, optionsOverride: bit}],
+                ["lightingColorCtrl", "moveToColorTemp", {colortemp: 400, transtime: 0, optionsMask: bit, optionsOverride: bit}],
+            ]);
+        });
+
+        test("sends the color before turning on", async () => {
+            const meta = makeMeta(message, {state: "OFF"}, {colorExecuteIfOff: true});
+            await zhc.toZigbee.light_onoff_brightness.convertSet(device.endpoints[0], "state", "ON", meta);
+            expect(commands()).toStrictEqual([
+                ["lightingColorCtrl", "moveToColor", {...red, optionsMask: 1, optionsOverride: 1}],
+                ["genLevelCtrl", "moveToLevelWithOnOff", {level: 3, transtime: 0, optionsMask: 0, optionsOverride: 0}],
+            ]);
+        });
+
+        test.each([
+            ["the light is already on", {state: "ON"}, {colorExecuteIfOff: true}],
+            ["the flag is not set", {state: "OFF"}, {}],
+        ])("does not send the color when %s", async (_, state, mappedMeta) => {
+            const meta = makeMeta(message, state, mappedMeta);
+            await zhc.toZigbee.light_onoff_brightness.convertSet(device.endpoints[0], "state", "ON", meta);
+            expect(commands()).toStrictEqual([
+                ["genLevelCtrl", "moveToLevelWithOnOff", {level: 3, transtime: 0, optionsMask: 0, optionsOverride: 0}],
+            ]);
+        });
+    });
+
     describe("thermostat_ac_louver_position", () => {
         let device: ReturnType<typeof mockDevice>;
 
